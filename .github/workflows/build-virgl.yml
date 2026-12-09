@@ -27,4 +27,12 @@ jobs:
             -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
             -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26 \
             -DCMAKE_BUILD_TYPE=Release
-          cmake
+          cmake --build build -j"$(nproc)"
+          "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded build/libvirglrenderer.so
+          ls -la build/libvirglrenderer.so
+      - name: Guardar o arquivo
+        uses: actions/upload-artifact@v4
+        with:
+          name: virgl-${{ matrix.name }}
+          path: build/libvirglrenderer.so
+          if-no-files-found: error

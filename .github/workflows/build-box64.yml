@@ -1,0 +1,42 @@
+name: build-box64
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ref: v0.4.5-2
+            label: "0.4.5.2"
+          - ref: main
+            label: "0.4.6.0"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ptitSeb/box64
+          ref: ${{ matrix.ref }}
+      - name: Dependencias
+        run: sudo apt-get update && sudo apt-get install -y cmake build-essential python3 zstd
+      - name: Compilar
+        run: |
+          mkdir build && cd build
+          cmake .. -DARM_DYNAREC=ON -DWINLATOR_GLIBC=ON -DBAD_SIGNAL=ON -DNOGIT=ON \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_EXE_LINKER_FLAGS="-Wl,--dynamic-linker=/data/data/com.winlator/files/rootfs/lib/ld-linux-aarch64.so.1"
+          make -j"$(nproc)"
+          mkdir -p ../pkg/usr/local/bin
+          cp box64 ../pkg/usr/local/bin/box64
+          strip ../pkg/usr/local/bin/box64
+          readelf -l ../pkg/usr/local/bin/box64 | grep -i interpreter
+          readelf -d ../pkg/usr/local/bin/box64 | grep NEEDED
+      - name: Empacotar
+        run: |
+          cd pkg
+          tar --zstd -cf ../box64-${{ matrix.label }}.tzst ./usr
+          ls -la ..
+      - uses: actions/upload-artifact@v4
+        with:
+          name: box64-${{ matrix.label }}
+          path: box64-${{ matrix.label }}.tzst
